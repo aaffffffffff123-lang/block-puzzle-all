@@ -227,6 +227,25 @@ html:lang(zh){font-family:system-ui,sans-serif}
 .all{display:inline-block;margin-left:.3em;padding:.16em .36em .12em;border-radius:.32em;background:#1fa35c;color:#fff;font-size:.6em;font-weight:900;letter-spacing:.03em;line-height:1;vertical-align:.2em;box-shadow:0 2px 0 #13773f;font-style:normal}
 h1 .all{box-shadow:0 1.5px 0 #13773f}
 @media (max-width:520px){ h1 .all{font-size:.52em;margin-left:.22em;padding:.17em .3em .11em} }
+/* Keep the wider UTOPIA badge clear of the level indicator on narrow screens. */
+@media (max-width:640px){
+  #levelLabel{position:static;transform:none;margin-right:auto}
+  header .brand h1{display:flex;align-items:center;flex-wrap:wrap;column-gap:4px;row-gap:2px;line-height:1.1;padding-block:2px}
+  header .brand h1 span{white-space:nowrap}
+  header .brand h1 .all{font-size:9px;margin:0}
+}
+@media (max-width:420px){
+  header .brand h1{font-size:14px}
+  html:lang(ja) header .brand h1,html:lang(en) header .brand h1{font-size:12px}
+}
+@media (max-width:359px){
+  header .brand .logo{display:none}
+  header .brand h1{font-size:12px}
+}
+@media (max-width:335px){
+  html:lang(ja) header .brand h1{font-size:11px}
+}
+@media (max-width:319px){ header .brand h1{display:none} }
 </style>
 </head>
 <body>
