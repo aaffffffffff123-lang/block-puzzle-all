@@ -225,6 +225,11 @@ html:lang(zh){font-family:system-ui,sans-serif}
 .all{display:inline-block;margin-left:.3em;padding:.16em .36em .12em;border-radius:.32em;background:#1fa35c;color:#fff;font-size:.6em;font-weight:900;letter-spacing:.03em;line-height:1;vertical-align:.2em;box-shadow:0 2px 0 #13773f;font-style:normal}
 h1 .all{box-shadow:0 1.5px 0 #13773f}
 @media (max-width:520px){ h1 .all{font-size:.52em;margin-left:.22em;padding:.17em .3em .11em} }
+@supports not (inset: 0) {
+  body, main, #scene, #fade, .dialog {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+}
 </style>
 </head>
 <body>
