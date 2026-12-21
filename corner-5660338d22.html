@@ -254,27 +254,19 @@ html:lang(zh){font-family:system-ui,sans-serif}
 #fold.arrive{animation:pageLift .71s cubic-bezier(.24,.73,.17,1) both}
 @keyframes pageLift{0%{transform:scale(.02,.02)}45%{transform:scale(.72,.57)}79%{transform:scale(1.015,1.045)}100%{transform:scale(1)}}
 @keyframes paperLook{0%,27%{transform:translate(7px,28px)}78%{transform:translate(-1px,-3px)}100%{transform:none}}
-#otherWorld{position:fixed;inset:0;z-index:35;background:linear-gradient(155deg,#9bddf9,#e6fdff 52%,#fff2d7);touch-action:none;overflow:hidden}
+#fold.pulling{animation:pullEdge .52s ease-in-out infinite alternate}
+@keyframes pullEdge{from{transform:scale(1)}to{transform:scale(1.13,1.09)}}
+#otherWorld{position:fixed;inset:0;z-index:35;touch-action:none;overflow:hidden;pointer-events:none;opacity:0}
 #otherWorld[hidden]{display:none}
-#otherWorld iframe{position:absolute;width:100%;height:100%;inset:0;border:0;display:block;background:#fff7eb;opacity:0;pointer-events:none;transition:opacity .27s}
-#otherWorld.ready iframe{opacity:1;pointer-events:auto}
-#otherWorld .waiting{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:22px;font-size:18px;color:#345444;font-weight:800}
-#otherWorld .waiting button{border:1px solid #b1cabe;border-radius:24px;padding:11px 22px;background:#fffdf4;color:#395243;font:inherit;cursor:pointer}
-#otherWorld.ready .waiting{display:none}
-#otherWorld .waiting span{animation:arrival 1s ease-in-out infinite alternate}
-@keyframes arrival{from{opacity:.56}to{opacity:1}}
+#otherWorld.showing{opacity:1}
+#otherWorld.ready{pointer-events:auto}
+#otherWorld iframe{position:absolute;width:100%;height:100%;inset:0;border:0;display:block}
 #leafEdge{position:fixed;left:0;top:0;z-index:36;pointer-events:none;transform-origin:0 0;will-change:transform}
-#leafEdge::before{content:"";position:absolute;bottom:100%;left:-50%;width:100%;height:100%;
-  background:linear-gradient(to top,#e8fcff,#96ddfa);box-shadow:0 5px 17px #49280961,0 1px 4px #45260870}
+#leafEdge::before{content:"";position:absolute;bottom:100%;left:-50%;width:100%;height:3px;
+  background:#fff6df;box-shadow:0 5px 17px #49280961,0 1px 4px #45260870}
 #leafEdge svg{position:absolute;display:block;bottom:100%;left:0;will-change:transform;transform-origin:50% 100%}
-#otherWorld{background:linear-gradient(45deg,#e8fcff,#96ddfa)}
-#otherWorld .waiting{animation:showWorld .18s ease-out both}
-#otherWorld .waiting span{font-size:clamp(22px,5vw,30px);letter-spacing:-.04em;color:#295358;text-shadow:0 2px #fff9}
-@keyframes showWorld{from{opacity:0}to{opacity:1}}
-
-#otherWorld.turnAway{visibility:hidden;pointer-events:none}
 @media (prefers-reduced-motion:reduce){
- #otherWorld .waiting,#fold,#fold.open #peek,#fold.arrive,#otherWorld iframe,#otherWorld .waiting span{transition:none;animation:none}
+ #fold,#fold.open #peek,#fold.arrive,#fold.pulling{transition:none;animation:none}
 }
 </style>
 </head>
@@ -370,10 +362,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
   </div>
 </footer>
 </main>
-<section id="otherWorld" hidden>
- <div class="waiting"><span id="paperStatus" role="status" data-i18n="paper.arrive"></span>
- </div>
-</section>
+<section id="otherWorld" hidden inert></section>
 <div id="leafEdge" aria-hidden="true" hidden>
   <svg viewBox="0 0 600 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
     <defs>
@@ -918,14 +907,14 @@ const blockPuzzleMessages = {
 </script>
 <script>
 const paperText={
-  ko:['유토피아로','본편으로 돌아가기','유토피아','문이 열리지 않아요. 다시 시도해 주세요.'],
-  en:['To Utopia','Back to the puzzle','Utopia','Could not open Utopia. Please try again.'],
-  ja:['ユートピアへ','本編に戻る','ユートピア','ユートピアを開けませんでした。もう一度お試しください。'],
-  'zh-Hans':['前往乌托邦','回到本篇','乌托邦','无法进入乌托邦，请重试。'],
-  'zh-Hant':['前往烏托邦','回到本篇','烏托邦','無法進入烏托邦，請再試一次。']
+  ko:['유토피아로','본편으로 돌아가기','문이 열리지 않아요. 다시 시도해 주세요.'],
+  en:['To Utopia','Back to the puzzle','Could not open Utopia. Please try again.'],
+  ja:['ユートピアへ','本編に戻る','ユートピアを開けませんでした。もう一度お試しください。'],
+  'zh-Hans':['前往乌托邦','回到本篇','无法进入乌托邦，请重试。'],
+  'zh-Hant':['前往烏托邦','回到本篇','無法進入烏托邦，請再試一次。']
 };
-for(const [l,[go,back,arrive,failed]] of Object.entries(paperText))
-  Object.assign(blockPuzzleMessages[l],{'paper.go':go,'paper.back':back,'paper.arrive':arrive,'paper.failed':failed});
+for(const [l,[go,back,failed]] of Object.entries(paperText))
+  Object.assign(blockPuzzleMessages[l],{'paper.go':go,'paper.back':back,'paper.failed':failed});
 const gameText = createGameI18n({
   messages: blockPuzzleMessages,
   fallback: 'ko',
@@ -9076,7 +9065,7 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 200));
    history stay mounted while the second game is in front of it. */
 const PaperDoor = (() => {
   const fold=$('#fold'), main=document.querySelector('main'), world=$('#otherWorld'), edge=$('#leafEdge');
-  const back=document.createElement('button'), status=$('#paperStatus'), reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const key='bp.cornerTest.fold', minimum=3;
   let found=false, liftAt=0, bigUntil=0, watching=null, gaze=null, tipTime=0;
   let inside=false, closing=false, film=null, wait=0, finger=null, stepId=0;
@@ -9128,9 +9117,8 @@ const PaperDoor = (() => {
     if(!p.isPart && p.hasFace)setMood(p,'hope',.16);
     return Math.sin(Math.PI*clamp((G.time-liftAt+.17)/2.5));
   }
-  // Warm the network cache only. Booting WebGL in a second document during
-  // the turn can stall the main thread for the entire length of the peel.
-  const destination='utopia-e5153a1011.html?v=2';
+  // Leave the current board on screen until the next board has actually drawn.
+  const destination='utopia-e5153a1011.html?v=3&via=corner';
   let hinted=false, turning=null, hush=0;
   function hintPage(){
     if(hinted || navigator.connection?.saveData)return;
@@ -9139,15 +9127,14 @@ const PaperDoor = (() => {
     link.rel='prefetch';link.href=destination;link.as='document';link.referrerPolicy='no-referrer';
     document.head.append(link);
   }
-  function turn(open, done){
+  function turn(open,done){
     const id=++stepId;
     const finish=()=>{
       if(stepId!==id)return;
-      edge.hidden=true;world.hidden=!open;world.classList.remove('turnAway');
+      edge.hidden=true;
+      world.classList.toggle('showing',open);world.hidden=!open;
       turning?.forEach(a=>a.cancel());turning=null;
-      // Commit the last frame before starting a second renderer, even when cached.
-      if(!open){done();return;}
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{if(stepId===id)done()}));
+      done();
     };
     if(!open && turning){
       for(const a of turning)a.reverse();
@@ -9155,110 +9142,109 @@ const PaperDoor = (() => {
       return;
     }
     if(reduced.matches || !edge.animate){finish();return;}
-    const W=innerWidth,H=innerHeight, top=stageEl.getBoundingClientRect().top;
+    const W=innerWidth,H=innerHeight,top=stageEl.getBoundingClientRect().top;
     const roll=edge.firstElementChild;
     const size=Math.min(W,H), thick=Math.min(235,size*.42);
     const span=Math.ceil((W+H)*Math.SQRT1_2),half=Math.ceil(Math.max(W+top,H)*Math.SQRT1_2)+20;
-    const w0=fold.classList.contains('open')?Math.max(142,Math.min(178,W*.39)):63;
+    const w0=Math.max(142,Math.min(178,W*.39));
     const last=W+H+Math.SQRT2*(thick*.36+28);
     edge.style.width=2*half+'px';edge.style.height=(span+thick+60)+'px';
     roll.style.width=span*1.48+'px';roll.style.height=thick+'px';
-    // A single moving layer with a fixed paint extent. Its shadow and return
-    // fold ride the edge. No clip masks or per-frame resizes.
-    const motion=[],paper=[];
+    // The edge and the visible part of the real board follow the same diagonal.
+    const motion=[],paper=[],reveal=[];
     for(const [t,d,y,h] of [[0,w0*.89,top,.38*w0/thick],[.24,last*.161,top*.28,.78],[.52,last*.49,0,1],[.82,last*.9,0,.67],[1,last,0,.32]]){
       motion.push({offset:t,transform:'translate3d('+(W-.5*d)+'px,'+(y+.5*d)+'px,0) rotate(45deg)'});
       paper.push({offset:t,transform:'translateX(-50%) scale('+Math.min(1,(d*1.54)/(span*1.48))+','+(-h)+')'});
+      reveal.push({offset:t,clipPath:'polygon('+(W-d-y)+'px 0px,100% 0px,100% '+(d+y)+'px)'});
     }
     const timing={duration:open?950:490,fill:'both',direction:open?'normal':'reverse',easing:'cubic-bezier(.33,.19,.64,.97)'};
-    edge.hidden=false;if(!open)world.classList.add('turnAway');
-    turning=[edge.animate(motion,timing),roll.animate(paper,timing)];
+    edge.hidden=false;world.classList.add('showing');
+    turning=[edge.animate(motion,timing),roll.animate(paper,timing),world.animate(reveal,timing)];
     turning[0].onfinish=finish;
+  }
+  function syncLanguage(from,to){
+    const value=from.querySelector('[data-language-select]')?.value;
+    const target=to.querySelector('[data-language-select]');
+    if(value && target && value!==target.value){
+      target.value=value;target.dispatchEvent(new to.defaultView.Event('change',{bubbles:true}));
+    }
+  }
+  function restore(error){
+    world.hidden=true;world.classList.remove('showing','ready');
+    fold.classList.remove('pulling');main.inert=false;inside=closing=false;
+    G.paused=false;last=performance.now();resize();bigUntil=G.time+1.35;watching=gaze=null;
+    if(document.hidden)pauseGame();else {SND.unlock();if(!error)SND.paper();}
+    update();
+    if(error)say('paper.failed',true,3.2);
   }
   function out(){
     if(!inside || closing)return;
     closing=true;clearTimeout(wait);clearTimeout(hush);
+    world.inert=true;world.classList.remove('ready');
     const child=film?.contentDocument?.defaultView?.__bp;
-    if(child){
-      child.G.paused=true;child.SND.suspend();
+    if(child?.paper){
+      child.paper.park();
       if(child.SND.on!==SND.on){SND.toggle();soundUI();}
-      const pref=film.contentDocument.querySelector('[data-language-select]')?.value;
-      const control=document.querySelector('[data-language-select]');
-      if(pref && pref!==control.value){control.value=pref;control.dispatchEvent(new Event('change'));}
-    }
-    world.classList.remove('ready');
-    if(film){film.remove();film=null;}
-    back.remove();
-    turn(false,()=>{
-      world.hidden=true;main.inert=false;inside=closing=false;
-      G.paused=false;last=performance.now();resize();bigUntil=G.time+1.35;watching=gaze=null;
-      if (document.hidden)pauseGame();else {SND.unlock();SND.paper();}
-      update();
-    });
+      syncLanguage(film.contentDocument,document);
+    } else if(film){film.remove();film=null;}
+    if(world.classList.contains('showing'))turn(false,()=>restore(false));
+    else restore(false);
   }
-  function failed(frame) {
+  function failed(frame){
     if(film!==frame || closing)return;
-    clearTimeout(wait);
-    frame.remove();film=null;
-    gameText.bind(status,'paper.failed');
-    // The failure state is the only one that needs a recovery control.
-    back.id='paperBack';back.type='button';gameText.bind(back,'paper.back');
-    status.after(back);
+    clearTimeout(wait);clearTimeout(hush);
+    film=null;frame.remove();
+    if(inside)restore(true);
   }
-  function connected(frame) {
-    if(film!==frame || closing)return;
+  function connected(frame){
+    if(film!==frame || closing || !inside)return;
     try{
-      const w=frame.contentWindow, doc=frame.contentDocument, game=w.__bp, start=doc.getElementById('startBtn');
-      if(!game || !start || start.disabled || !game.revolt) {failed(frame);return;}
-      // The clear card keeps its one Next action. Exit only from Pause or Back.
+      const w=frame.contentWindow,doc=frame.contentDocument,game=w.__bp;
+      if(!game?.paper || !game.revolt){failed(frame);return;}
       const card=doc.querySelector('#pauseDlg .card');
-      const btn=doc.createElement('button');
-      btn.type='button';btn.className='secondary returnToPuzzle';btn.addEventListener('click',out);
-      card.querySelector('.language-setting')?.before(btn);
-      if(!btn.parentNode)card.append(btn);
-      const lang=()=>{btn.textContent=(paperText[doc.documentElement.lang]||paperText.ko)[1]};
-      const settings=doc.querySelector('[data-language-select]'),pref=document.querySelector('[data-language-select]').value;
-      if(settings && settings.value!==pref){
-        settings.value=pref;settings.dispatchEvent(new w.Event('change',{bubbles:true}));
+      if(!card.querySelector('.returnToPuzzle')){
+        const btn=doc.createElement('button');
+        btn.type='button';btn.className='secondary returnToPuzzle';btn.addEventListener('click',out);
+        card.querySelector('.language-setting')?.before(btn);
+        if(!btn.parentNode)card.append(btn);
+        const lang=()=>{btn.textContent=(paperText[doc.documentElement.lang]||paperText.ko)[1]};
+        lang();doc.addEventListener('change',lang);
+        w.addEventListener('keydown',e=>{
+          if(e.key==='Escape'&&doc.querySelector('#pauseDlg.open')){e.stopImmediatePropagation();out();}
+        },true);
       }
-      lang(); doc.addEventListener('change',lang);
-      if(game.SND.on!==SND.on)doc.getElementById('soundBtn').click();
-      w.addEventListener('popstate',e=>{e.stopImmediatePropagation();out();},true);
-      w.addEventListener('keydown',e=>{if(e.key==='Escape'&&game.G.paused&&doc.querySelector('#pauseDlg.open')){
-        e.stopImmediatePropagation();out();
-      }},true);
-      // Enter the game on the same page turn. Don't require a second Start tap.
-      start.click();
-      if (document.hidden) doc.getElementById('pauseBtn').click();
-      // Let the child present its first scene before fading out the sky.
-      w.requestAnimationFrame(()=>w.requestAnimationFrame(()=>{
-        if(film!==frame||closing)return;
-        clearTimeout(wait);world.classList.add('ready');frame.focus();
+      syncLanguage(document,doc);
+      game.paper.prepare(SND.on);
+      const id=stepId;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(id!==stepId || film!==frame || closing || !inside)return;
+        clearTimeout(wait);
+        fold.hidden=true;fold.classList.remove('pulling');
+        const play=()=>{
+          clearTimeout(hush);SND.suspend();
+          world.inert=false;world.classList.add('ready');frame.focus();
+          game.paper.play();
+        };
+        if(world.classList.contains('showing'))play();else turn(true,play);
       }));
     }catch(err){failed(frame);}
   }
-  function enter() {
+  function enter(){
     if(!found || !eligible() || fold.hidden)return;
-    finger=null;inside=true;G.paused=true;fold.hidden=true;
-    main.inert=true;SND.paper();hush=setTimeout(()=>SND.suspend(),335);
-    back.remove();gameText.bind(status,'paper.arrive');
-    world.classList.remove('ready');
-    turn(true,()=>{
-      if(!inside || closing)return;
-      clearTimeout(hush);SND.suspend();
-      loadScene();
-    });
-  }
-  function loadScene(){
+    ++stepId;finger=null;inside=true;G.paused=true;main.inert=true;
+    if($('#hint').textContent===(paperText[document.documentElement.lang]||paperText.ko)[2])say();
+    fold.classList.remove('arrive');fold.classList.add('open','pulling');
+    SND.paper();hush=setTimeout(()=>SND.suspend(),335);
+    world.inert=true;world.hidden=false;
+    if(film){connected(film);return;}
     const frame=film=document.createElement('iframe');
     frame.title='Block Puzzle UTOPIA';frame.allow='autoplay';frame.referrerPolicy='no-referrer';
     frame.src=destination;
     frame.addEventListener('load',()=>connected(frame));
-    frame.addEventListener('error',()=>failed(frame),{once:true});
+    frame.addEventListener('error',()=>failed(frame));
     wait=setTimeout(()=>failed(frame),20000);
     world.append(frame);
   }
-  back.addEventListener('click',out);
   fold.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')bigUntil=G.time+3});
   fold.addEventListener('pointerdown',e=>{
     if(!eligible()||e.button!==0||finger)return;

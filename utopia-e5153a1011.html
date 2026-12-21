@@ -15868,7 +15868,10 @@ function updateCam(dt) {
   }
   applyCam();
 }
+const viaPaper=window.parent!==window && new URLSearchParams(location.search).get('via')==='corner';
+let paperParked=viaPaper, paperFrame=0;
 function resize() {
+  if(viaPaper && !stageEl.clientWidth)return;
   const w = Math.max(1, stageEl.clientWidth), h = Math.max(1, stageEl.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
   camera.aspect = w / h;
@@ -20532,10 +20535,10 @@ const SND = (() => {
     return { load, play, get ok() { return !!bufs; } };
   })();
 
-  /* Utopia — Ode to Joy. 144 bars in 6/8. The same source keeps playing
-     across the tray, tower and spill, including the 36-bar first statement. */
+  /* Utopia — Ode to Joy. One 36-bar performance in 6/8, including the pickup
+     and the final two answering notes. Keep playing across launches and spills. */
   const MUSIC = (() => {
-    const BAR = 2 * 60 / 128, LOOP = 144 * BAR, LEVEL = .47;
+    const BAR = 2 * 60 / 128, LOOP = 36 * BAR, LEVEL = .47;
     let buffer = null, loading = false, playing = false, source = null, mix = null;
     let since = 0, volume = 1, rise = .08;
     const room = () => {
@@ -20567,7 +20570,7 @@ const SND = (() => {
     }
     let fetching=null, retry=0, failures=0;
     function fetchTrack(){
-      if(!fetching)fetching=fetch('joy-144-f214c6.mp3',{credentials:'same-origin'}).then(r=>{
+      if(!fetching)fetching=fetch('joy-36-c63b2f.mp3',{credentials:'same-origin'}).then(r=>{
         if(!r.ok)throw new Error('Music '+r.status);
         return r.arrayBuffer();
       }).catch(()=>null);
@@ -20609,19 +20612,14 @@ const SND = (() => {
     }
     function restart(dur = .4) { stop(); start(dur); }
     // The short piano rewards still follow the harmony under the cursor.
-    const harmony=(
-      'D S7 D D 7 V D GD D 7 D D 7 V D GD '+
-      '7 D 7 D 7 D M7 DE BE S7 D D 7 V D GD '+
-      '7 D 7D D D D G G D 7 B X B B M X '+
-      'B G M X B L G D M B X B M B M B '+
-      'G D E S7 D D 7 V D GD 7 D G G D D '+
-      'M G 7 V D B G D M G S 7 D V B L '+
-      'G D M 7 B L W D M G E S7 D D 7 V '+
-      'D GD D 7 D D 7 V D GD 7 D 7 D 7 D '+
-      'M7 DE BE S7 D D 7 V D GD 7 D G D M 7 ').trim().split(' ');
+    const harmony = [
+      'D','S7', 'D','D','7','V','D','GD','D','7',
+      'D','D','7','V','D','GD','7','D',
+      '7','D','7','D','M7','DE','BE','S7',
+      'D','D','7','V','D','GD','7','D', '7D','D'
+    ];
     const chords = {
       D:[37,56,61,65], V:[32,56,60,63], 7:[32,54,60,63], S:[32,56,61,63],
-      W:[42,58,61,65], L:[41,56,60,65], X:[41,57,60,63],
       G:[42,58,61,66], M:[39,54,58,63], E:[39,55,61,63], B:[46,53,58,61]
     };
     function chord(kind) {
@@ -22048,6 +22046,7 @@ function startGame() {
 }
 $('#startBtn').addEventListener('click', startGame);
 
+if(!viaPaper){
 // back button stays inside the app
 try { history.pushState({ bp: 1 }, ''); } catch (e) { }
 window.addEventListener('popstate', () => {
@@ -22056,6 +22055,7 @@ window.addEventListener('popstate', () => {
   if ($('#pickDlg').classList.contains('open')) closePicker();
   else if (G.paused) resumeGame(); else pauseGame();
 });
+}
 // no pull-to-refresh / page scroll
 document.addEventListener('touchmove', e => { if (e.touches.length === 1 && e.target.closest && e.target.closest('.levels, #titleDlg .card, #pauseDlg .card')) return; if (e.cancelable) e.preventDefault(); }, { passive: false }); // the level grid scrolls by itself (overscroll contained)
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -24111,7 +24111,8 @@ function tick(dt) {
   if (sayTimer > 0) { sayTimer -= dt; if (sayTimer <= 0) say(); }
 }
 function frame(now) {
-  requestAnimationFrame(frame);
+  if(paperParked)return;
+  paperFrame=requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now;
   if (!(dt>0)) dt=0;
   dt=Math.min(renderer.soft?.18:.05,dt);
@@ -24122,9 +24123,40 @@ function frame(now) {
 }
 boot(null);
 $('#startBtn').disabled = false;
-requestAnimationFrame(frame);
+if(!viaPaper) requestAnimationFrame(frame);
+// A page inside the puzzle has one owner for navigation and a sleeping renderer
+// when folded away. Keep the live scene, including undo and unfinished repairs.
+let paperStarted=false;
+const paperSession=viaPaper ? {
+  prepare(sound){
+    G.paused=true;
+    if(SND.on!==sound){SND.toggle();soundUI();}
+    if(G.mode==='title'){
+      $('#titleDlg').classList.remove('open');
+      startIntro('keepcam');
+      tick(1/60);
+    }
+    resize();
+  },
+  park(){
+    if(G.hold)endDrag(G.hold.lastX,G.hold.lastY,true);
+    paperParked=G.paused=true;
+    cancelAnimationFrame(paperFrame);
+    SND.suspend();closeModals();
+  },
+  play(){
+    if(!paperParked)return;
+    paperParked=G.paused=false;
+    last=performance.now();
+    paperFrame=requestAnimationFrame(frame);
+    SND.unlock();
+    if(!paperStarted){paperStarted=true;SND.music.start();}
+    if(document.hidden)pauseGame();
+  }
+} : null;
+
 // test hooks (harmless in production)
-window.__bp = { revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
+window.__bp = { paper:paperSession, revolt: { get tiles(){return [...R.area]}, get goal(){return [...R.goal]}, get R(){return R}, HEAP, RB, hWorld, SCRAP, generate:rvGenerate, solve:rvSolve, repair:rvRepairSolve, square:rvSquare, free:rvFree, places:rvPlaces, levelSpec, fake:hFake, rbStart, hCam, rbCam, hSettleNow, SHAKE, BIG, RB_SCORE, faceVar, drawFace, clearFaceBorder, rvTray, rvRebuild, rvSquare, hBuildWreck, hTrayParts, hSlabGeo, hFaceGeo, hObBlock, hObBoard, hObArrays, hObGeometry, hPieceMatrix, hFrameM, hOldAdd, hBuildChunk, hAgeChunks }, get rescue() { return binStage; }, meatTex: ci => meatTextures(ci), partsFor, sliceBlock, seamRuns, meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
   manual(v) { MANUAL = v; last = performance.now(); },
   advance(sec, fps = 60) { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) if (!G.paused) tick(1 / fps); renderer.render(scene, camera); },
   render() { renderer.render(scene, camera); } };
